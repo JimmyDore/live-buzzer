@@ -1,12 +1,13 @@
 # Stack buzz.jimmydore.fr — nginx (SPA + proxy /api et /ws) + API node.
-# Pas de ports publiés : le trafic arrive via le Caddy partagé (stack ravetycoon)
-# qui fait le TLS et reverse-proxy vers livebuzzer-web sur le réseau Docker
-# `ravetycoon_default`.
+# Pas de ports publiés : le trafic arrive via le Caddy partagé qui fait le TLS
+# et reverse-proxy vers livebuzzer-web:80 sur le réseau Docker externe `edge`
+# (vps-infra/docs/edge-migration-plan.md). L'API reste sur le réseau privé du
+# projet (`default`, soit livebuzzer_default) : seul le web est sur `edge`, et
+# nginx joint livebuzzer-api par ce réseau privé.
 #
 # ATTENTION : les noms de services sont préfixés `livebuzzer-` à dessein.
-# Le réseau est partagé avec la stack ravetycoon, qui expose déjà les alias DNS
-# `web` et `api` ; un service nommé `web` ou `api` ici capterait le trafic de
-# l'autre stack. Le piège a déjà coûté un incident (cf. compose de music-bingo
+# `edge` est partagé avec les autres stacks ; un service nommé `web` ou `api`
+# ici capterait le trafic d'une autre stack. Le piège a déjà coûté un incident (cf. compose de music-bingo
 # et de social-circle).
 services:
   livebuzzer-web:
@@ -18,8 +19,22 @@ services:
     restart: unless-stopped
     depends_on:
       - livebuzzer-api
+    # Sonde « conteneurs » (ex-étape ssh de la CI) : la page servie par nginx
+    # ET l'API jointe depuis nginx par le réseau privé. Le script de
+    # déploiement serveur attend `healthy` avant de rendre la main.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null http://127.0.0.1/ &&
+          wget -q -O - http://livebuzzer-api:8787/api/health | grep -q '"ok":true'
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
-      - ravetycoon_default
+      - default
+      - edge
 
   livebuzzer-api:
     build:
@@ -39,11 +54,12 @@ services:
     volumes:
       - livebuzzer-data:/data
     networks:
-      - ravetycoon_default
+      - default
 
 volumes:
   livebuzzer-data:
 
 networks:
-  ravetycoon_default:
+  default:
+  edge:
     external: true
