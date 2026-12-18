@@ -687,15 +687,15 @@ Les deux sondes ne disent pas la même chose, d'où leur ordre :
    node, certificat compris. **Si la 2 est rouge alors que la 1 est verte, le
    problème est dans le Caddyfile, pas dans la stack.**
 
-Deux conteneurs, **aucun port publié** : le Caddy partagé (stack RaveTycoon) fait
-le TLS et le reverse-proxy sur le réseau Docker externe **`ravetycoon_default`**.
+Deux conteneurs, **aucun port publié** : le Caddy public (stack edge de vps-infra) fait
+le TLS et le reverse-proxy sur le réseau Docker externe **`edge`**.
 
 | Conteneur | Rôle |
 |---|---|
 | `livebuzzer-web` | nginx : SPA buildée + proxy `/api` et `/ws` |
 | `livebuzzer-api` | node brut sur `:8787`, volume nommé `livebuzzer-data` monté sur `/data` |
 
-Route Caddy :
+Route Caddy (`deploy/site.caddy`) :
 
 ```
 buzz.jimmydore.fr {
@@ -733,17 +733,10 @@ ce côté.**
 > Plus `tcp_nodelay on;` au niveau du `server` : le pendant nginx de
 > `socket.setNoDelay(true)`, même raison, mêmes 40 ms en jeu.
 
-> ⚠️ **Piège n°2 — le Caddyfile vit dans le dépôt RaveTycoon.**
-> `/root/ravetycoon/deploy/Caddyfile` est **monté depuis le dépôt**. Une route
-> ajoutée à la main sur le VPS **disparaît au prochain déploiement de
-> RaveTycoon**. La route `buzz` doit donc exister **aux deux endroits** :
->
-> - sur le serveur, `/root/ravetycoon/deploy/Caddyfile`, puis rechargement de Caddy ;
-> - dans le dépôt, `RaveTycoon/deploy/Caddyfile`, **committé et poussé**.
->
-> Si les deux fichiers ont divergé, **réconcilie plutôt que d'écraser** : les
-> routes des autres sites (`ravetycoon`, `mppstats`, `socialcircle`, `bingo`) y
-> vivent aussi, et les perdre couperait quatre sites d'un coup.
+> **La route vit dans `deploy/site.caddy`.** Le déploiement l'installe dans le
+> Caddy public (stack edge de vps-infra) après `caddy validate`, puis recharge
+> Caddy à chaud. Une route modifiée à la main sur le VPS disparaît au prochain
+> déploiement.
 
 > ⚠️ **DNS : `buzz.jimmydore.fr` a un `A` vers le VPS et aucun `AAAA`.** Ne recrée
 > jamais d'enregistrement `AAAA` sur ce nom : l'ancien pointait sur un parking

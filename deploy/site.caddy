@@ -1,0 +1,9 @@
+# Route publique de livebuzzer. Installée par le déploiement (vps-infra
+# edge/deploy-project → edge-route) dans le Caddy public (stack edge), sous le
+# nom livebuzzer.caddy, après `caddy validate`, puis Caddy est rechargé à chaud.
+# Domaines autorisés : DOMAINS de /etc/deploy-projects/livebuzzer.conf.
+# live-buzzer — Caddy 2 gère l'Upgrade WebSocket nativement, rien de spécial
+# ici. C'est nginx, en aval dans livebuzzer-web, qui a besoin du bloc /ws.
+buzz.jimmydore.fr {
+	reverse_proxy livebuzzer-web:80
+}
